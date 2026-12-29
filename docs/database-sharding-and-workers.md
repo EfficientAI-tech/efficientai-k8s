@@ -4,14 +4,16 @@ EfficientAI **>= 1.6** adds optional **data-plane sharding** (catalog + data sha
 
 This guide covers how those settings map to the Helm chart.
 
-## Celery queue split (worker-imports)
+## Celery queue split
 
-Docker Compose and the chart split Celery into two pools:
+Docker Compose and the chart split Celery into dedicated pools:
 
-| Pool | Queues | Pool type | Default concurrency |
-|------|--------|-----------|---------------------|
-| **worker** | `celery`, `audio-metrics` | prefork (default) | 8 |
-| **worker-imports** | `imports`, `diarization`, `eval-control`, `evaluations` | `threads` (recommended) | 8 (32 in high-concurrency overlay) |
+| Pool | Queues / role | Pool type | Default concurrency | Replicas |
+|------|---------------|-----------|---------------------|----------|
+| **worker** | `celery`, `audio-metrics` | prefork (default) | 8 | scalable |
+| **worker-imports** | `imports`, `diarization`, `eval-control`, `evaluations` | `threads` (recommended) | 8 (32 in high-concurrency overlay) | scalable |
+| **beat** | Celery Beat + `platform` queue worker | `threads` (platform worker) | 2 | **1 only** |
+| **worker-usage** | `usage` | `threads` | 4 | 1 default |
 
 Celery drains queues **in list order**:
 
@@ -33,6 +35,12 @@ efficientai:
     queues: imports,diarization,eval-control,evaluations
     pool: threads
     concurrency: 32   # high-concurrency overlay
+
+  beat:
+    enabled: true
+
+  workerUsage:
+    enabled: true
 ```
 
 When using KEDA queue-depth autoscaling, include **`eval-control`** in the trigger list (it inherits from `workerImports.queues` by default). See [`docs/gke-gcs-observability.md`](gke-gcs-observability.md#step-9--queue-depth-autoscaling-with-keda-optional).
@@ -126,15 +134,19 @@ Full field descriptions: [`config.yml.example` → `workers:`](https://github.co
 
 ## Operational endpoints
 
-Upstream also documents `operational.public` and `operational.trusted_ips` for locking down `/metrics` while keeping `/health` open for probes. Set under `efficientai.config.operational` — it passes through to the ConfigMap like other non-secret fields:
+`operational.public` and `operational.trusted_ips` lock down `/metrics` and gate **`/health/ready`** (readiness) on PR #124+ images. Set under `efficientai.config.operational` — values pass through to the ConfigMap.
+
+**Omit `trusted_ips` in Helm** to keep application defaults (`10.0.0.0/8`, `172.16.0.0/12`, loopback, etc.) — those wide private CIDRs are intentional upstream (kubelet, node InternalIPs, in-VPC load balancers). Override only for outlier networks or when replacing the full list; then re-include needed RFC1918 ranges plus org-specific CIDRs. Details: [`docs/self-host-security.md` → Operational trusted IPs](self-host-security.md#operational-trusted-ips).
 
 ```yaml
 efficientai:
   config:
     operational:
       public: false
-      trusted_ips:
-        - "10.0.0.0/8"   # VPC CIDR where Prometheus scrapes
+      # trusted_ips:  # only when defaults are insufficient
+      #   - "10.0.0.0/8"
+      #   - "172.16.0.0/12"
+      #   - "YOUR_EXTRA_CIDR/XX"
 ```
 
 ## Related files

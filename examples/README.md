@@ -18,6 +18,7 @@ Helm values overlays and Kubernetes manifests for common deployment patterns.
 
 | File | Purpose |
 |------|---------|
+| `enterprise-ecr.yaml` | Private enterprise ECR images, `imagePullSecrets`, and license hooks |
 | `external-postgres.yaml` | External PostgreSQL instead of in-cluster |
 | `database-sharding.yaml` | External Postgres with catalog + data shards and `workers.*` limits |
 | `external-redis.yaml` | External Redis or Redis Cluster |

@@ -62,17 +62,18 @@ efficientai:
     #   key: jwt
 
   # ---------------------------------------------------------------------------
-  # Container images
+  # Container images (private enterprise edition — see docs/enterprise-images.md)
   # ---------------------------------------------------------------------------
   image:
-    registry: ghcr.io
+    # EfficientAI publishes to GHCR and ECR. Override registry/repository for your account/region.
+    registry: 211125345101.dkr.ecr.ap-south-1.amazonaws.com
     pullPolicy: IfNotPresent
     api:
-      repository: efficientai-tech/efficientai-api
+      repository: efficientai-enterprise-api
       tag: ""              # defaults to .Chart.AppVersion
     worker:
-      repository: efficientai-tech/efficientai-worker
-      tag: ""              # defaults to .Chart.AppVersion
+      repository: efficientai-enterprise-worker
+      tag: ""              # defaults to .Chart.AppVersion; Harbor uses <tag>-harbor
 
   # ---------------------------------------------------------------------------
   # ServiceAccount
@@ -139,16 +140,12 @@ efficientai:
   web:
     replicaCount: 1
     command:
-      - eai
-      - start
-      - --config
-      - /app/config.yml
+      - uvicorn
+      - efficientai_enterprise.main:app
       - --host
       - 0.0.0.0
       - --port
       - "8000"
-      - --no-build-frontend
-      - --no-reload
     service:
       type: ClusterIP
       port: 8000
@@ -219,10 +216,10 @@ efficientai:
   worker:
     replicaCount: 1
     # When workerImports.enabled=true, set queues/concurrency to split Celery
-    # pools (docker-compose default: celery,audio-metrics @ concurrency 8).
+    # pools (enterprise overlay default: celery,audio-metrics @ concurrency 8).
     # Leave empty when workerImports is disabled so the worker drains all queues.
-    queues: ""
-    concurrency: 0
+    queues: celery,audio-metrics
+    concurrency: 8
     command: []
     resources: {}
     autoscaling:

@@ -1,0 +1,24 @@
+# Overlay for private enterprise images on Amazon ECR.
+# Grant your AWS account pull access first; create a docker-registry secret (see docs/enterprise-images.md).
+#
+#   helm upgrade --install efficientai charts/efficientai -n efficientai \
+#     -f examples/enterprise-ecr.yaml -f my-secrets.yaml
+
+global:
+  imagePullSecrets:
+    - name: efficientai-ecr
+
+efficientai:
+  secretKey:
+    value: ""  # set via -f or --set
+  # license:
+  #   secretKeyRef: { name: efficientai-license, key: jwt }
+
+  image:
+    registry: 211125345101.dkr.ecr.ap-south-1.amazonaws.com
+    api:
+      repository: efficientai-enterprise-api
+      tag: "0.1.0"
+    worker:
+      repository: efficientai-enterprise-worker
+      tag: "0.1.0"

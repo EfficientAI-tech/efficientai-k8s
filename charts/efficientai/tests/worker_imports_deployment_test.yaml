@@ -3,7 +3,7 @@ templates:
   - templates/worker-imports/deployment.yaml
   - templates/configmap.yaml
 tests:
-  - it: renders eai worker with queues and default concurrency
+  - it: renders enterprise celery worker with queues and default concurrency
     template: templates/worker-imports/deployment.yaml
     set:
       efficientai.secretKey.value: "x"
@@ -12,10 +12,10 @@ tests:
           count: 1
       - contains:
           path: spec.template.spec.containers[0].command
-          content: eai
+          content: celery
       - contains:
           path: spec.template.spec.containers[0].command
-          content: worker
+          content: efficientai_enterprise.worker
       - contains:
           path: spec.template.spec.containers[0].command
           content: --queues

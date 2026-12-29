@@ -1,6 +1,6 @@
 # efficientai-k8s
 
-Helm chart for deploying [EfficientAI](https://github.com/EfficientAI-tech/efficientAI) — the Voice AI Evaluation Platform — on Kubernetes.
+Helm chart for deploying [EfficientAI Enterprise](https://github.com/EfficientAI-tech/efficientAI-enterprise) — the Voice AI Evaluation Platform — on Kubernetes. Default images are published to **private Amazon ECR**; see [`docs/enterprise-images.md`](docs/enterprise-images.md) and [`examples/enterprise-ecr.yaml`](examples/enterprise-ecr.yaml).
 
 ## Repository Structure
 
@@ -247,17 +247,17 @@ make install   # to a real cluster (uses kubeconfig context)
 
 ## Local dev with kind
 
-The repo ships two helper scripts under `scripts/` for end-to-end local testing on [kind](https://kind.sigs.k8s.io/) using a local Docker registry (so private GHCR / image-pull problems don't get in the way):
+The repo ships two helper scripts under `scripts/` for end-to-end local testing on [kind](https://kind.sigs.k8s.io/) using a local Docker registry (so private ECR / image-pull problems don't get in the way):
 
 ```bash
 make kind-up       # one-time: create kind cluster + localhost:5001 registry
-make kind-deploy   # push local efficientai-api/-worker:1.3.9 images + helm upgrade --install
+make kind-deploy   # push local enterprise api/worker images + helm upgrade --install
 make kind-down     # tear down cluster + registry
 ```
 
 `make kind-deploy` will:
 
-- Tag and push `ghcr.io/efficientai-tech/efficientai-{api,worker}:1.3.9` from your local Docker daemon into the kind registry at `localhost:5001`.
+- Tag and push `efficientai-enterprise-{api,worker}:<TAG>` from your local Docker daemon (or `SOURCE_REGISTRY/<repo>:<TAG>` when set) into the kind registry at `localhost:5001`.
 - Reuse existing in-cluster secrets on upgrade (so `SECRET_KEY`, `ENCRYPTION_KEY`, and the Postgres password don't rotate on every redeploy).
 - Run `helm upgrade --install` pointing at `localhost:5001` for the app images, and wait for all five workloads (`postgresql`, `redis-master`, `web`, `worker`, `worker-imports`) to be Ready.
 
@@ -268,7 +268,7 @@ kubectl -n efficientai port-forward svc/dev-efficientai-web 8000:8000
 open http://localhost:8000/docs
 ```
 
-Override the defaults via env vars: `TAG=1.4.0 NAMESPACE=staging RELEASE=stage make kind-deploy`.
+Override the defaults via env vars: `TAG=0.1.0 SOURCE_REGISTRY=211125345101.dkr.ecr.ap-south-1.amazonaws.com NAMESPACE=staging RELEASE=stage make kind-deploy`.
 
 ## License
 

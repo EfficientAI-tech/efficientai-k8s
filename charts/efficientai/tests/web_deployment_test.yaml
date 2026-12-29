@@ -17,13 +17,13 @@ tests:
           value: web
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: "^ghcr.io/efficientai-tech/efficientai-api:.+"
+          pattern: "^211125345101\\.dkr\\.ecr\\.ap-south-1\\.amazonaws\\.com/efficientai-enterprise-api:.+"
       - contains:
           path: spec.template.spec.containers[0].command
-          content: eai
+          content: uvicorn
       - contains:
           path: spec.template.spec.containers[0].command
-          content: start
+          content: efficientai_enterprise.main:app
 
   - it: wires SECRET_KEY env via in-chart secret when inline value is set
     template: templates/web/deployment.yaml

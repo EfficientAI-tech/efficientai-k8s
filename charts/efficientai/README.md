@@ -46,12 +46,14 @@ Each accepts either an inline `value:` or a `secretKeyRef: { name, key }` pointi
 
 | Key | Default |
 |---|---|
-| `efficientai.image.registry` | `ghcr.io` |
+| `efficientai.image.registry` | `211125345101.dkr.ecr.ap-south-1.amazonaws.com` |
 | `efficientai.image.pullPolicy` | `IfNotPresent` |
-| `efficientai.image.api.repository` | `efficientai-tech/efficientai-api` |
+| `efficientai.image.api.repository` | `efficientai-enterprise-api` |
 | `efficientai.image.api.tag` | `""` (defaults to `Chart.AppVersion`) |
-| `efficientai.image.worker.repository` | `efficientai-tech/efficientai-worker` |
-| `efficientai.image.worker.tag` | `""` (defaults to `Chart.AppVersion`) |
+| `efficientai.image.worker.repository` | `efficientai-enterprise-worker` |
+| `efficientai.image.worker.tag` | `""` (defaults to `Chart.AppVersion`; Harbor builds use `<tag>-harbor`) |
+
+Customers pull from **private** enterprise registries (ECR by default). See [docs/enterprise-images.md](../../docs/enterprise-images.md) for `imagePullSecrets`, cross-account IAM, and pinning tags. For local kind dev, override `efficientai.image.registry` (e.g. `localhost:5001`) as in `scripts/kind-deploy.sh`.
 
 ### App config (`efficientai.config.*`)
 
@@ -141,10 +143,10 @@ Every component exposes the same surface:
 
 | Key | Default |
 |---|---|
-| `efficientai.worker.queues` | `""` (no `--queues`; drains all queues when worker-imports is disabled) |
-| `efficientai.worker.concurrency` | `0` (omit `--concurrency` unless set > 0) |
+| `efficientai.worker.queues` | `celery,audio-metrics` (passed to `celery worker --queues`) |
+| `efficientai.worker.concurrency` | `8` |
 
-When `efficientai.workerImports.enabled=true` and `efficientai.worker.command` is empty, set `efficientai.worker.queues` / `.concurrency` to split pools (docker-compose default: `celery,audio-metrics` @ `8`). When worker-imports is disabled, leave both empty so the default worker continues draining every queue.
+When `efficientai.workerImports.enabled=true` and `efficientai.worker.command` is empty, keep `efficientai.worker.queues` / `.concurrency` to split Celery pools from worker-imports. When worker-imports is disabled, set `queues: ""` and `concurrency: 0` so the default worker drains every queue.
 
 Celery drains worker-imports queues **in order**: `imports` → `diarization` → `eval-control` → `evaluations`. The `eval-control` queue handles cancel, retry, and materialize operations for eval jobs.
 
@@ -164,7 +166,7 @@ Celery drains worker-imports queues **in order**: `imports` → `diarization` �
 | `efficientai.workerImports.keda.queues` | `[]` (default: split `workerImports.queues`) |
 | `efficientai.workerImports.keda.redis.address` | `""` (default: in-cluster FQDN or `redis.host:port`) |
 
-If `efficientai.workerImports.command` is left empty, the chart builds `eai worker --config /app/config.yml --loglevel info --queues <queues> [--pool <pool>] --concurrency <n>`. Requires `efficientai-worker` **>= 1.5.0** (images with `eai worker --queues/--pool/--concurrency`). For older images, set `efficientai.workerImports.command` to invoke `celery -A app.workers.celery_app worker ...` directly.
+If `efficientai.workerImports.command` is left empty, the chart builds `celery -A efficientai_enterprise.worker worker --loglevel info -E --queues <queues> [--pool <pool>] --concurrency <n>`. The web deployment runs `uvicorn efficientai_enterprise.main:app`. Override `command` only if you run a custom image entrypoint.
 
 For a 256-thread import/eval pool on GKE with queue-depth autoscaling, use [examples/gke/values-gke-high-concurrency.yaml](../../examples/gke/values-gke-high-concurrency.yaml) (8 pods × 32 threads, KEDA to 20 pods). Install the KEDA operator first: `make keda-install`.
 

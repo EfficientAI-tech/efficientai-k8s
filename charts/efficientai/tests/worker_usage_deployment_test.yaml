@@ -36,6 +36,22 @@ tests:
           path: spec.template.spec.containers[0].command
           content: "4"
 
+  - it: renders enterprise celery worker for usage queue
+    template: templates/worker-usage/deployment.yaml
+    set:
+      efficientai.secretKey.value: "x"
+      efficientai.edition: enterprise
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: celery
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: efficientai_enterprise.worker
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: -E
+
   - it: respects custom workerUsage pool and concurrency
     template: templates/worker-usage/deployment.yaml
     set:

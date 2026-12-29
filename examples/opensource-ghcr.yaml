@@ -12,10 +12,10 @@ efficientai:
     registry: ghcr.io
     api:
       repository: efficientai-tech/efficientai-api
-      tag: "1.5.7"
+      tag: "2.0.0"
     worker:
       repository: efficientai-tech/efficientai-worker
-      tag: "1.5.7"
+      tag: "2.0.0"
 
   web:
     command:
@@ -34,3 +34,8 @@ efficientai:
   worker:
     queues: celery,audio-metrics
     concurrency: 8
+
+# Required when postgresql.deploy=true (in-cluster Bitnami). Override in my-secrets.yaml.
+postgresql:
+  auth:
+    password: "change-me"

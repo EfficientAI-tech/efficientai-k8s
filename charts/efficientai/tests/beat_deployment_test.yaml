@@ -86,6 +86,22 @@ tests:
       - hasDocuments:
           count: 0
 
+  - it: uses efficientai_enterprise.worker when edition is enterprise
+    template: templates/beat/deployment.yaml
+    set:
+      efficientai.secretKey.value: "x"
+      efficientai.edition: enterprise
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "celery -A efficientai_enterprise.worker worker -Q platform"
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "celery -A efficientai_enterprise.worker beat"
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "--loglevel=info -E &"
+
   - it: fails when replicaCount is not 1
     template: templates/beat/deployment.yaml
     set:

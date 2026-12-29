@@ -195,7 +195,7 @@ Scale `efficientai.config.workers.eval_global_inflight_limit` to roughly **worke
 | `efficientai.beat.terminationGracePeriodSeconds` | `60` |
 | `efficientai.beat.deployment.strategy` | `{ type: Recreate }` — avoids two Beat schedulers during rollouts |
 
-If `efficientai.beat.command` is left empty, the chart runs Celery Beat plus a co-located platform queue worker in one container. A shell supervision loop exits (and Kubernetes restarts the pod) if either process dies. `trap shutdown TERM INT` forwards pod termination signals to both Celery processes for warm shutdown during rollouts — stricter than docker-compose `beat`. Do not enable HPA or scale beat beyond one replica.
+If `efficientai.beat.command` is left empty, the chart runs Celery Beat plus a co-located platform queue worker in one container (`app.workers.celery_app` when `edition: oss`, `efficientai_enterprise.worker` when `edition: enterprise`). Do not enable HPA or scale beat beyond one replica.
 
 #### Worker-usage-only
 
@@ -209,7 +209,7 @@ If `efficientai.beat.command` is left empty, the chart runs Celery Beat plus a c
 | `efficientai.workerUsage.autoscaling.enabled` | `false` |
 | `efficientai.workerUsage.autoscaling.minReplicas` / `maxReplicas` / `targetCPUUtilizationPercentage` | `1` / `5` / `70` |
 
-If `efficientai.workerUsage.command` is left empty, the chart builds `eai worker --config /app/config.yml --loglevel info --queues usage --pool threads --concurrency 4`.
+If `efficientai.workerUsage.command` is left empty, the chart builds `eai worker …` when `edition: oss` or `celery -A efficientai_enterprise.worker worker … -E` when `edition: enterprise`.
 
 When `efficientai.workerUsage.autoscaling.enabled=true`, the chart omits `spec.replicas` on the Deployment and creates a CPU `HorizontalPodAutoscaler` (same pattern as `efficientai.worker`). **`resources.requests.cpu` must be set** (chart default `100m`); template render fails if CPU autoscaling is enabled without it.
 

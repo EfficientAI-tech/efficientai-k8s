@@ -4,29 +4,31 @@ One Helm chart supports both editions. Choose an overlay or set `efficientai.edi
 
 | | Open source (`oss`) | Enterprise (`enterprise`) |
 | --- | --- | --- |
-| **Values overlay** | [`examples/opensource-ghcr.yaml`](../examples/opensource-ghcr.yaml) | [`examples/enterprise-ecr.yaml`](../examples/enterprise-ecr.yaml) |
+| **Values overlay** | [`examples/opensource-ghcr.yaml`](../examples/opensource-ghcr.yaml) | [`examples/enterprise-ecr.yaml`](../examples/enterprise-ecr.yaml) or [`enterprise-ghcr.yaml`](../examples/enterprise-ghcr.yaml) |
 | **Images** | `ghcr.io/efficientai-tech/efficientai-{api,worker}` | Private ECR or GHCR enterprise repos (see [enterprise-images.md](./enterprise-images.md)) |
 | **Web process** | `eai start --config /app/config.yml …` | `uvicorn efficientai_enterprise.main:app …` |
-| **Workers** | `eai worker --config /app/config.yml …` | `celery -A efficientai_enterprise.worker worker … -E` |
+| **Workers** | `eai worker …` (beat / worker-usage / worker-imports included) | `celery -A efficientai_enterprise.worker … -E` on all Celery pods |
 | **License** | Not required | `efficientai.license` (JWT) |
 
 ## Install
 
 ```bash
-# Open source (public GHCR)
+# Open source (public GHCR) — chart appVersion defaults to 2.0.0
 helm upgrade --install efficientai charts/efficientai -n efficientai --create-namespace \
   -f examples/opensource-ghcr.yaml \
-  --set efficientai.secretKey.value="$(openssl rand -hex 32)"
+  --set efficientai.secretKey.value="$(openssl rand -hex 32)" \
+  --set postgresql.auth.password="$(openssl rand -hex 16)"
 
-# Enterprise (private registry — configure pull secrets first)
+# Enterprise ECR (create pull secret first; see enterprise-images.md)
 helm upgrade --install efficientai charts/efficientai -n efficientai --create-namespace \
   -f examples/enterprise-ecr.yaml \
-  -f my-secrets.yaml
+  -f my-secrets.yaml \
+  --set postgresql.auth.password="$(openssl rand -hex 16)"
 ```
 
 ## Chart defaults
 
-`values.yaml` defaults to **`edition: oss`** and public GHCR image names. The chart `appVersion` tracks a recent OSS release tag; pin `efficientai.image.*.tag` in your overlay.
+`values.yaml` defaults to **`edition: oss`** and public GHCR image names. Chart `appVersion` is **2.0.0** (open-source). Enterprise tags (e.g. `0.1.0`) are set only in enterprise overlays.
 
 Enterprise customers should not rely on chart defaults: use `enterprise-ecr.yaml` (or your own values) with your registry host, tags, license secret, and `global.imagePullSecrets`.
 
@@ -38,4 +40,6 @@ Set `efficientai.edition` to `oss` or `enterprise` and align all three:
 2. `efficientai.web.command`
 3. Worker pools: when `workerImports.enabled=true`, set `efficientai.worker.queues` and `.concurrency` for the split-pool layout (both overlays include `celery,audio-metrics` @ `8`).
 
-Worker and worker-imports commands are generated from `edition` unless you set `efficientai.worker.command` or `efficientai.workerImports.command` explicitly.
+Worker, worker-imports, beat, and worker-usage commands are generated from `edition` unless you set each component's `command` explicitly.
+
+With in-cluster Postgres (`postgresql.deploy: true`), you must set `postgresql.auth.password` or `postgresql.auth.existingSecret` so the chart can render `POSTGRES_PASSWORD`.

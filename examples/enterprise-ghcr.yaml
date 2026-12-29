@@ -38,3 +38,8 @@ efficientai:
   worker:
     queues: celery,audio-metrics
     concurrency: 8
+
+# Required when postgresql.deploy=true. Set in my-secrets.yaml (reuse on upgrades).
+postgresql:
+  auth:
+    password: ""

@@ -71,8 +71,11 @@ global:
     - name: efficientai-ecr
 ```
 
-On EKS, attach an IAM policy to the node or instance role (or use IRSA for pulls)
-so workers can authenticate and download layers. Minimum actions:
+On EKS, the **kubelet** pulls images with the **EC2 node / instance role**, not the
+pod's IRSA role. Attach the ECR pull policy to that node role. IRSA on the
+EfficientAI ServiceAccount does not authenticate image pulls.
+
+Minimum actions:
 
 - `ecr:GetAuthorizationToken` on `Resource: "*"` (account-wide, not per-repo)
 - On each enterprise repository ARN:
@@ -89,6 +92,8 @@ reuse the open-source GHCR defaults with enterprise repository names only.
 
 Create a pull secret with a GitHub PAT that has `read:packages` for
 `EfficientAI-tech/efficientAI-enterprise`, then set `global.imagePullSecrets`.
+Supply `postgresql.auth.password` (or `existingSecret`) in `my-secrets.yaml` the
+same way as the ECR overlay; reuse that file on upgrades.
 
 ## Process entrypoints
 
@@ -112,6 +117,7 @@ helm upgrade efficientai charts/efficientai -n efficientai \
   -f my-secrets.yaml \
   --set efficientai.image.api.tag=0.2.0 \
   --set efficientai.image.worker.tag=0.2.0
+# my-secrets.yaml must keep the original postgresql.auth.password
 ```
 
 Use the same semver tag published to your registry. Cross-account tag checks must

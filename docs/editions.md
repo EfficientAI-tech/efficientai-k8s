@@ -12,19 +12,33 @@ One Helm chart supports both editions. Choose an overlay or set `efficientai.edi
 
 ## Install
 
+Generate secrets **once** and reuse the same file on every `helm upgrade`. Regenerating `postgresql.auth.password` updates the Kubernetes Secret, but Bitnami Postgres keeps the password from first volume init, so new pods fail to log in.
+
 ```bash
+# First install only — keep my-secrets.yaml for later upgrades
+cat > my-secrets.yaml <<EOF
+efficientai:
+  secretKey:
+    value: "$(openssl rand -hex 32)"
+  encryptionKey:
+    value: "$(openssl rand -hex 32)"
+postgresql:
+  auth:
+    password: "$(openssl rand -hex 16)"
+EOF
+
 # Open source (public GHCR) — chart appVersion defaults to 2.0.0
 helm upgrade --install efficientai charts/efficientai -n efficientai --create-namespace \
   -f examples/opensource-ghcr.yaml \
-  --set efficientai.secretKey.value="$(openssl rand -hex 32)" \
-  --set postgresql.auth.password="$(openssl rand -hex 16)"
+  -f my-secrets.yaml
 
 # Enterprise ECR (create pull secret first; see enterprise-images.md)
 helm upgrade --install efficientai charts/efficientai -n efficientai --create-namespace \
   -f examples/enterprise-ecr.yaml \
-  -f my-secrets.yaml \
-  --set postgresql.auth.password="$(openssl rand -hex 16)"
+  -f my-secrets.yaml
 ```
+
+On later upgrades, pass the **same** `-f my-secrets.yaml` (or `--reuse-values` plus only the fields you intend to change). Do not run `openssl rand` again for an existing Postgres volume.
 
 ## Chart defaults
 
@@ -42,4 +56,4 @@ Set `efficientai.edition` to `oss` or `enterprise` and align all three:
 
 Worker, worker-imports, beat, and worker-usage commands are generated from `edition` unless you set each component's `command` explicitly.
 
-With in-cluster Postgres (`postgresql.deploy: true`), you must set `postgresql.auth.password` or `postgresql.auth.existingSecret` so the chart can render `POSTGRES_PASSWORD`.
+With in-cluster Postgres (`postgresql.deploy: true`), you must set `postgresql.auth.password` or `postgresql.auth.existingSecret` so the chart can render `POSTGRES_PASSWORD`. Persist that password for the life of the database volume.

@@ -16,11 +16,14 @@ This chart deploys:
 
 ```bash
 helm dependency update charts/efficientai
+# Generate secrets once; reuse the same values on later helm upgrades.
 helm install dev charts/efficientai \
   --set efficientai.secretKey.value="$(openssl rand -hex 32)" \
   --set postgresql.auth.password="$(openssl rand -hex 16)" \
   -n efficientai --create-namespace
 ```
+
+See [docs/editions.md](../../docs/editions.md) for persisting `my-secrets.yaml` so Postgres passwords are not regenerated on reruns.
 
 ## Values
 

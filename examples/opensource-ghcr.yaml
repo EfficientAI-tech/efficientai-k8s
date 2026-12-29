@@ -35,7 +35,7 @@ efficientai:
     queues: celery,audio-metrics
     concurrency: 8
 
-# Required when postgresql.deploy=true (in-cluster Bitnami). Override in my-secrets.yaml.
+# Required when postgresql.deploy=true. Set in my-secrets.yaml and reuse on upgrades.
 postgresql:
   auth:
-    password: "change-me"
+    password: ""

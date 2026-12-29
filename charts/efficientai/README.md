@@ -16,11 +16,14 @@ This chart deploys:
 
 ```bash
 helm dependency update charts/efficientai
+# Generate secrets once; reuse the same values on later helm upgrades.
 helm install dev charts/efficientai \
   --set efficientai.secretKey.value="$(openssl rand -hex 32)" \
   --set postgresql.auth.password="$(openssl rand -hex 16)" \
   -n efficientai --create-namespace
 ```
+
+See [docs/editions.md](../../docs/editions.md) for persisting `my-secrets.yaml` so Postgres passwords are not regenerated on reruns.
 
 ## Values
 
@@ -39,6 +42,7 @@ Each accepts either an inline `value:` or a `secretKeyRef: { name, key }` pointi
 
 | Key | Required? | Notes |
 |---|---|---|
+| `efficientai.edition` | no | `oss` (default) or `enterprise`; align with images and `web.command`. |
 | `efficientai.secretKey` | yes | Generate via `openssl rand -hex 32`. |
 | `efficientai.encryptionKey` | recommended | Field-level encryption key. |
 | `efficientai.huggingfaceToken` | optional | For pyannote speaker-diarization model download. |
@@ -48,12 +52,15 @@ Each accepts either an inline `value:` or a `secretKeyRef: { name, key }` pointi
 
 | Key | Default |
 |---|---|
+| `efficientai.edition` | `oss` (`oss` or `enterprise`; drives default worker commands) |
 | `efficientai.image.registry` | `ghcr.io` |
 | `efficientai.image.pullPolicy` | `IfNotPresent` |
 | `efficientai.image.api.repository` | `efficientai-tech/efficientai-api` |
 | `efficientai.image.api.tag` | `""` (defaults to `Chart.AppVersion`) |
 | `efficientai.image.worker.repository` | `efficientai-tech/efficientai-worker` |
 | `efficientai.image.worker.tag` | `""` (defaults to `Chart.AppVersion`) |
+
+Use [docs/editions.md](../../docs/editions.md) and `examples/opensource-ghcr.yaml` / `examples/enterprise-ecr.yaml`. Enterprise pulls need `imagePullSecrets` ([enterprise-images.md](../../docs/enterprise-images.md)).
 
 ### App config (`efficientai.config.*`)
 
@@ -174,7 +181,7 @@ Celery drains worker-imports queues **in order**: `imports` → `diarization` �
 | `efficientai.workerImports.keda.queues` | `[]` (default: split `workerImports.queues`) |
 | `efficientai.workerImports.keda.redis.address` | `""` (default: in-cluster FQDN or `redis.host:port`) |
 
-If `efficientai.workerImports.command` is left empty, the chart builds `eai worker --config /app/config.yml --loglevel info --queues <queues> [--pool <pool>] --concurrency <n>`. Requires `efficientai-worker` **>= 1.5.0** (images with `eai worker --queues/--pool/--concurrency`). For older images, set `efficientai.workerImports.command` to invoke `celery -A app.workers.celery_app worker ...` directly.
+If `efficientai.workerImports.command` is left empty, the chart builds `eai worker …` when `edition: oss` or `celery -A efficientai_enterprise.worker worker … -E` when `edition: enterprise`. The web `command` in values must match your edition (`eai start` vs `uvicorn efficientai_enterprise.main:app`). See [docs/editions.md](../../docs/editions.md).
 
 For a 256-thread import/eval pool on GKE with queue-depth autoscaling, use [examples/gke/values-gke-high-concurrency.yaml](../../examples/gke/values-gke-high-concurrency.yaml) (8 pods × 32 threads, KEDA to 20 pods). Install the KEDA operator first: `make keda-install`.
 
@@ -191,7 +198,7 @@ Scale `efficientai.config.workers.eval_global_inflight_limit` to roughly **worke
 | `efficientai.beat.terminationGracePeriodSeconds` | `60` |
 | `efficientai.beat.deployment.strategy` | `{ type: Recreate }` — avoids two Beat schedulers during rollouts |
 
-If `efficientai.beat.command` is left empty, the chart runs Celery Beat plus a co-located platform queue worker in one container. A shell supervision loop exits (and Kubernetes restarts the pod) if either process dies. `trap shutdown TERM INT` forwards pod termination signals to both Celery processes for warm shutdown during rollouts — stricter than docker-compose `beat`. Do not enable HPA or scale beat beyond one replica.
+If `efficientai.beat.command` is left empty, the chart runs Celery Beat plus a co-located platform queue worker in one container (`app.workers.celery_app` when `edition: oss`, `efficientai_enterprise.worker` when `edition: enterprise`). Do not enable HPA or scale beat beyond one replica.
 
 #### Worker-usage-only
 
@@ -205,7 +212,7 @@ If `efficientai.beat.command` is left empty, the chart runs Celery Beat plus a c
 | `efficientai.workerUsage.autoscaling.enabled` | `false` |
 | `efficientai.workerUsage.autoscaling.minReplicas` / `maxReplicas` / `targetCPUUtilizationPercentage` | `1` / `5` / `70` |
 
-If `efficientai.workerUsage.command` is left empty, the chart builds `eai worker --config /app/config.yml --loglevel info --queues usage --pool threads --concurrency 4`.
+If `efficientai.workerUsage.command` is left empty, the chart builds `eai worker …` when `edition: oss` or `celery -A efficientai_enterprise.worker worker … -E` when `edition: enterprise`.
 
 When `efficientai.workerUsage.autoscaling.enabled=true`, the chart omits `spec.replicas` on the Deployment and creates a CPU `HorizontalPodAutoscaler` (same pattern as `efficientai.worker`). **`resources.requests.cpu` must be set** (chart default `100m`); template render fails if CPU autoscaling is enabled without it.
 

@@ -27,6 +27,10 @@ fullnameOverride: ""
 # Application (efficientai) configuration
 # =============================================================================
 efficientai:
+  # Deployment edition: open-source GHCR images (`oss`) or private enterprise (`enterprise`).
+  # Use examples/opensource-ghcr.yaml or examples/enterprise-ecr.yaml, or set edition + image/commands here.
+  edition: oss
+
   # ---------------------------------------------------------------------------
   # App-wide secrets. Each accepts either an inline `value:` OR a `secretKeyRef`.
   # When `secretKeyRef` is set, no key is emitted by templates/secret.yaml and
@@ -62,7 +66,7 @@ efficientai:
     #   key: jwt
 
   # ---------------------------------------------------------------------------
-  # Container images
+  # Container images (OSS defaults — override for enterprise; see docs/editions.md)
   # ---------------------------------------------------------------------------
   image:
     registry: ghcr.io

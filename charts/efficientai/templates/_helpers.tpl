@@ -125,9 +125,11 @@ Inputs:
   - root:    the top-level scope ($)
   - cfg:     the value/secretKeyRef config block (e.g. .Values.efficientai.secretKey)
   - envName: the env var name (also used as the in-chart secret key when `value:` is provided)
+  - optional: when true, a missing user Secret/key does not block pod start
 
 Behavior:
-  - If cfg.secretKeyRef.name is set, wire env var to that user-managed secret.
+  - If cfg.secretKeyRef.name is set, wire env var to that user-managed secret
+    (secretKeyRef wins when Helm merges an inline value with a later overlay).
   - Else if cfg.value is set (non-empty), wire env var to the in-chart secret (rendered by secret.yaml).
   - Else: emit nothing (caller decides whether the env is required).
 */}}
@@ -135,12 +137,16 @@ Behavior:
 {{- $root := .root -}}
 {{- $cfg := .cfg -}}
 {{- $envName := .envName -}}
+{{- $optional := .optional | default false -}}
 {{- if and $cfg $cfg.secretKeyRef $cfg.secretKeyRef.name }}
 - name: {{ $envName }}
   valueFrom:
     secretKeyRef:
       name: {{ $cfg.secretKeyRef.name | quote }}
       key: {{ $cfg.secretKeyRef.key | quote }}
+      {{- if $optional }}
+      optional: true
+      {{- end }}
 {{- else if and $cfg (hasKey $cfg "value") (not (empty $cfg.value)) }}
 - name: {{ $envName }}
   valueFrom:
@@ -270,8 +276,8 @@ Common application env block (secret_key, encryption_key, license, HF token, blo
 {{- define "efficientai.appEnvBlock" -}}
 {{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.secretKey "envName" "SECRET_KEY") }}
 {{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.encryptionKey "envName" "ENCRYPTION_KEY") }}
-{{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.huggingfaceToken "envName" "HUGGINGFACE_TOKEN") }}
-{{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.license "envName" "EFFICIENTAI_LICENSE") }}
+{{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.huggingfaceToken "envName" "HUGGINGFACE_TOKEN" "optional" true) }}
+{{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.license "envName" "EFFICIENTAI_LICENSE" "optional" true) }}
 {{- if and .Values.s3.enabled .Values.gcs.enabled }}
 {{- fail "Only one blob storage provider can be enabled: set either s3.enabled=true or gcs.enabled=true, not both" }}
 {{- end }}
@@ -308,8 +314,21 @@ Usage: {{- include "efficientai.worker.command" . | nindent 12 }}
 {{- if gt (len $w.command) 0 -}}
 {{ toYaml $w.command }}
 {{- else -}}
+{{- $edition := default "oss" .Values.efficientai.edition -}}
+{{- if eq $edition "enterprise" -}}
+{{- $args := list "celery" "-A" "efficientai_enterprise.worker" "worker" "--loglevel" "info" -}}
+{{- if .Values.efficientai.workerImports.enabled -}}
+{{- if $w.queues -}}
+{{- $args = concat $args (list "--queues" $w.queues) -}}
+{{- end -}}
+{{- if $w.concurrency -}}
+{{- $args = concat $args (list "--concurrency" (printf "%d" (int $w.concurrency))) -}}
+{{- end -}}
+{{- end -}}
+{{- $args = concat $args (list "-E") -}}
+{{ toYaml $args }}
+{{- else -}}
 {{- $args := list "eai" "worker" "--config" "/app/config.yml" "--loglevel" "info" -}}
-{{- /* Only restrict queues when a dedicated worker-imports pool is enabled. */ -}}
 {{- if .Values.efficientai.workerImports.enabled -}}
 {{- if $w.queues -}}
 {{- $args = concat $args (list "--queues" $w.queues) -}}
@@ -319,6 +338,7 @@ Usage: {{- include "efficientai.worker.command" . | nindent 12 }}
 {{- end -}}
 {{- end -}}
 {{ toYaml $args }}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -331,6 +351,19 @@ Usage: {{- include "efficientai.workerImports.command" . | nindent 12 }}
 {{- if gt (len $wi.command) 0 -}}
 {{ toYaml $wi.command }}
 {{- else -}}
+{{- $edition := default "oss" .Values.efficientai.edition -}}
+{{- if eq $edition "enterprise" -}}
+{{- $args := list "celery" "-A" "efficientai_enterprise.worker" "worker" "--loglevel" "info" -}}
+{{- $args = concat $args (list "--queues" (default "imports,diarization,eval-control,evaluations" $wi.queues)) -}}
+{{- with $wi.pool -}}
+{{- if ne . "" -}}
+{{- $args = concat $args (list "--pool" .) -}}
+{{- end -}}
+{{- end -}}
+{{- $args = concat $args (list "--concurrency" (printf "%d" (int (default 8 $wi.concurrency)))) -}}
+{{- $args = concat $args (list "-E") -}}
+{{ toYaml $args }}
+{{- else -}}
 {{- $args := list "eai" "worker" "--config" "/app/config.yml" "--loglevel" "info" -}}
 {{- $args = concat $args (list "--queues" (default "imports,diarization,eval-control,evaluations" $wi.queues)) -}}
 {{- with $wi.pool -}}
@@ -340,6 +373,18 @@ Usage: {{- include "efficientai.workerImports.command" . | nindent 12 }}
 {{- end -}}
 {{- $args = concat $args (list "--concurrency" (printf "%d" (int (default 8 $wi.concurrency)))) -}}
 {{ toYaml $args }}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Celery application module for OSS vs enterprise images.
+*/}}
+{{- define "efficientai.celeryApp" -}}
+{{- if eq (default "oss" .Values.efficientai.edition) "enterprise" -}}
+efficientai_enterprise.worker
+{{- else -}}
+app.workers.celery_app
 {{- end -}}
 {{- end -}}
 
@@ -357,9 +402,14 @@ Usage: {{- include "efficientai.beat.command" . | nindent 12 }}
 {{- else -}}
 {{- $queue := default "platform" $b.platformQueue -}}
 {{- $concurrency := default 2 $b.platformConcurrency -}}
+{{- $app := include "efficientai.celeryApp" . -}}
+{{- $workerFlags := "" -}}
+{{- if eq (default "oss" .Values.efficientai.edition) "enterprise" -}}
+{{- $workerFlags = " -E" -}}
+{{- end -}}
 - sh
 - -c
-- celery -A app.workers.celery_app worker -Q {{ $queue }} --pool threads --concurrency {{ $concurrency }} --loglevel=info & WORKER_PID=$!; celery -A app.workers.celery_app beat --loglevel=info & BEAT_PID=$!; shutdown() { kill -TERM "$WORKER_PID" "$BEAT_PID" 2>/dev/null; wait "$WORKER_PID" "$BEAT_PID" 2>/dev/null; exit 0; }; trap shutdown TERM INT; while kill -0 "$WORKER_PID" 2>/dev/null && kill -0 "$BEAT_PID" 2>/dev/null; do sleep 2; done; kill -TERM "$WORKER_PID" "$BEAT_PID" 2>/dev/null; wait; exit 1
+- celery -A {{ $app }} worker -Q {{ $queue }} --pool threads --concurrency {{ $concurrency }} --loglevel=info{{ $workerFlags }} & WORKER_PID=$!; celery -A {{ $app }} beat --loglevel=info & BEAT_PID=$!; shutdown() { kill -TERM "$WORKER_PID" "$BEAT_PID" 2>/dev/null; wait "$WORKER_PID" "$BEAT_PID" 2>/dev/null; exit 0; }; trap shutdown TERM INT; while kill -0 "$WORKER_PID" 2>/dev/null && kill -0 "$BEAT_PID" 2>/dev/null; do sleep 2; done; kill -TERM "$WORKER_PID" "$BEAT_PID" 2>/dev/null; wait; exit 1
 {{- end -}}
 {{- end -}}
 
@@ -372,6 +422,19 @@ Usage: {{- include "efficientai.workerUsage.command" . | nindent 12 }}
 {{- if gt (len $wu.command) 0 -}}
 {{ toYaml $wu.command }}
 {{- else -}}
+{{- $edition := default "oss" .Values.efficientai.edition -}}
+{{- if eq $edition "enterprise" -}}
+{{- $args := list "celery" "-A" "efficientai_enterprise.worker" "worker" "--loglevel" "info" -}}
+{{- $args = concat $args (list "--queues" (default "usage" $wu.queues)) -}}
+{{- with $wu.pool -}}
+{{- if ne . "" -}}
+{{- $args = concat $args (list "--pool" .) -}}
+{{- end -}}
+{{- end -}}
+{{- $args = concat $args (list "--concurrency" (printf "%d" (int (default 4 $wu.concurrency)))) -}}
+{{- $args = concat $args (list "-E") -}}
+{{ toYaml $args }}
+{{- else -}}
 {{- $args := list "eai" "worker" "--config" "/app/config.yml" "--loglevel" "info" -}}
 {{- $args = concat $args (list "--queues" (default "usage" $wu.queues)) -}}
 {{- with $wu.pool -}}
@@ -381,6 +444,7 @@ Usage: {{- include "efficientai.workerUsage.command" . | nindent 12 }}
 {{- end -}}
 {{- $args = concat $args (list "--concurrency" (printf "%d" (int (default 4 $wu.concurrency)))) -}}
 {{ toYaml $args }}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 

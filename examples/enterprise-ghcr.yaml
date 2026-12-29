@@ -1,0 +1,47 @@
+# Licensed enterprise edition on private GHCR (same images as ECR publish).
+#
+#   helm upgrade --install efficientai charts/efficientai -n efficientai \
+#     -f examples/enterprise-ghcr.yaml -f my-secrets.yaml
+#
+# Create a ghcr.io pull secret first (PAT with read:packages).
+
+global:
+  imagePullSecrets:
+    - name: efficientai-ghcr
+
+efficientai:
+  edition: enterprise
+
+  secretKey:
+    value: ""
+  license:
+    secretKeyRef:
+      name: efficientai-license
+      key: jwt
+
+  image:
+    registry: ghcr.io
+    api:
+      repository: efficientai-tech/efficientai-enterprise-api
+      tag: "0.1.0"
+    worker:
+      repository: efficientai-tech/efficientai-enterprise-worker
+      tag: "0.1.0"
+
+  web:
+    command:
+      - uvicorn
+      - efficientai_enterprise.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+
+  worker:
+    queues: celery,audio-metrics
+    concurrency: 8
+
+# Required when postgresql.deploy=true. Set in my-secrets.yaml (reuse on upgrades).
+postgresql:
+  auth:
+    password: ""

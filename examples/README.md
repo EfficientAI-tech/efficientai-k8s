@@ -20,6 +20,10 @@ Helm values overlays and Kubernetes manifests for common deployment patterns.
 
 | File | Purpose |
 |------|---------|
+| `opensource-ghcr.yaml` | Public OSS images on GHCR (`edition: oss`) |
+| `enterprise-ecr.yaml` | Private enterprise ECR, `imagePullSecrets`, license `secretKeyRef`, `edition: enterprise` |
+| `enterprise-ghcr.yaml` | Private enterprise on GHCR (full overlay; not OSS defaults + enterprise repos) |
+| `kind-enterprise-local.yaml` | Enterprise entrypoints for local kind registry (used by `make kind-deploy`) |
 | `external-postgres.yaml` | External PostgreSQL instead of in-cluster |
 | `database-sharding.yaml` | External Postgres with catalog + data shards and `workers.*` limits |
 | `external-redis.yaml` | External Redis or Redis Cluster |

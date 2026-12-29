@@ -6,29 +6,32 @@
 #
 # Requires:
 #   - kind cluster already up (run scripts/kind-up.sh first)
-#   - local Docker images ghcr.io/efficientai-tech/efficientai-{api,worker}:$TAG
+#   - local Docker images enterprise-{api,worker}:$TAG (or SOURCE_REGISTRY/<repo>:$TAG)
 #
 # Environment overrides:
 #   NAMESPACE       (default: efficientai)
 #   RELEASE         (default: dev)
-#   TAG             (default: 1.3.9)
+#   TAG             (default: 0.1.0)
 #   REG_PORT        (default: 5001)
+#   SOURCE_REGISTRY (optional prefix, e.g. ECR registry after docker pull)
 
 set -euo pipefail
 
 NAMESPACE="${NAMESPACE:-efficientai}"
 RELEASE="${RELEASE:-dev}"
-TAG="${TAG:-1.3.9}"
+TAG="${TAG:-0.1.0}"
 REG_PORT="${REG_PORT:-5001}"
+SOURCE_REGISTRY="${SOURCE_REGISTRY:-}"
 
 echo "==> Tagging and pushing app images to localhost:${REG_PORT}..."
-for img in efficientai-api efficientai-worker; do
-  if ! docker image inspect "ghcr.io/efficientai-tech/$img:$TAG" >/dev/null 2>&1; then
-    echo "!! Missing local image: ghcr.io/efficientai-tech/$img:$TAG"
-    echo "   Either pull it from GHCR or build it locally first."
+for img in efficientai-enterprise-api efficientai-enterprise-worker; do
+  src="${SOURCE_REGISTRY:+$SOURCE_REGISTRY/}$img:$TAG"
+  if ! docker image inspect "$src" >/dev/null 2>&1; then
+    echo "!! Missing local image: $src"
+    echo "   Pull from ECR, retag a build, or set SOURCE_REGISTRY for your registry prefix."
     exit 1
   fi
-  docker tag  "ghcr.io/efficientai-tech/$img:$TAG" "localhost:${REG_PORT}/$img:$TAG"
+  docker tag  "$src" "localhost:${REG_PORT}/$img:$TAG"
   docker push "localhost:${REG_PORT}/$img:$TAG"
 done
 
@@ -60,10 +63,11 @@ echo "==> helm dependency update + upgrade --install..."
 helm dependency update charts/efficientai
 helm upgrade --install "$RELEASE" charts/efficientai \
   -n "$NAMESPACE" --create-namespace \
+  -f examples/kind-enterprise-local.yaml \
   --set efficientai.image.registry="localhost:${REG_PORT}" \
-  --set efficientai.image.api.repository="efficientai-api" \
+  --set efficientai.image.api.repository="efficientai-enterprise-api" \
   --set efficientai.image.api.tag="$TAG" \
-  --set efficientai.image.worker.repository="efficientai-worker" \
+  --set efficientai.image.worker.repository="efficientai-enterprise-worker" \
   --set efficientai.image.worker.tag="$TAG" \
   --set efficientai.secretKey.value="$SECRET_KEY" \
   --set efficientai.encryptionKey.value="$ENCRYPTION_KEY" \

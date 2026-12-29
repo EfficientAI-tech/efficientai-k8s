@@ -3,7 +3,7 @@ templates:
   - templates/worker-imports/deployment.yaml
   - templates/configmap.yaml
 tests:
-  - it: renders eai worker with queues and default concurrency
+  - it: renders eai worker with queues and default concurrency (oss)
     template: templates/worker-imports/deployment.yaml
     set:
       efficientai.secretKey.value: "x"
@@ -28,6 +28,22 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].command
           content: "8"
+
+  - it: renders enterprise celery worker when edition is enterprise
+    template: templates/worker-imports/deployment.yaml
+    set:
+      efficientai.secretKey.value: "x"
+      efficientai.edition: enterprise
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: celery
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: efficientai_enterprise.worker
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: -E
 
   - it: respects custom workerImports pool and concurrency
     template: templates/worker-imports/deployment.yaml

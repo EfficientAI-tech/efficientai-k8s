@@ -3,6 +3,11 @@ charts/*/charts/
 charts/**/*.tgz
 *.lock.bak
 
+# Local install secrets (quick-start recipes)
+my-secrets.yaml
+license.jwt
+*.jwt
+
 # IDE
 .idea/
 .vscode/

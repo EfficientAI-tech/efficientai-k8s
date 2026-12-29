@@ -1,0 +1,41 @@
+# Open-source EfficientAI on public GHCR (default chart edition).
+#
+#   helm upgrade --install efficientai charts/efficientai -n efficientai \
+#     -f examples/opensource-ghcr.yaml -f my-secrets.yaml
+#
+# Pin a release tag that exists on GHCR (see efficientAI releases).
+
+efficientai:
+  edition: oss
+
+  image:
+    registry: ghcr.io
+    api:
+      repository: efficientai-tech/efficientai-api
+      tag: "2.0.0"
+    worker:
+      repository: efficientai-tech/efficientai-worker
+      tag: "2.0.0"
+
+  web:
+    command:
+      - eai
+      - start
+      - --config
+      - /app/config.yml
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --no-build-frontend
+      - --no-reload
+
+  # Split Celery pools when worker-imports is enabled (requires worker image >= 1.5.0).
+  worker:
+    queues: celery,audio-metrics
+    concurrency: 8
+
+# Required when postgresql.deploy=true. Set in my-secrets.yaml and reuse on upgrades.
+postgresql:
+  auth:
+    password: ""

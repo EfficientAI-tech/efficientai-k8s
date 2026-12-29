@@ -37,17 +37,44 @@ helm upgrade --install efficientai charts/efficientai -n efficientai --create-na
   -f my-secrets.yaml
 ```
 
-Enterprise installs also need the license JWT. Store it in a Kubernetes Secret (not in the values file) and point the overlay at it:
+Enterprise installs also need the license JWT. Put **either** an inline value **or** a `secretKeyRef` in `my-secrets.yaml`. Do not set both: Helm merges maps, and the chart rejects that combination.
 
 ```bash
-kubectl create namespace efficientai --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n efficientai create secret generic efficientai-license \
-  --from-file=jwt=./license.jwt
+# Inline license (simplest). Keep license.jwt out of git.
+umask 077
+cat > my-secrets.yaml <<EOF
+efficientai:
+  secretKey:
+    value: "$(openssl rand -hex 32)"
+  encryptionKey:
+    value: "$(openssl rand -hex 32)"
+  license:
+    value: "$(tr -d '\n\r' < ./license.jwt)"
+postgresql:
+  auth:
+    password: "$(openssl rand -hex 16)"
+EOF
+chmod 600 my-secrets.yaml
 
 # Create pull secrets first (see enterprise-images.md), then:
 helm upgrade --install efficientai charts/efficientai -n efficientai --create-namespace \
   -f examples/enterprise-ecr.yaml \
   -f my-secrets.yaml
+```
+
+To keep the JWT in a Kubernetes Secret instead, omit `license.value` and set only:
+
+```yaml
+efficientai:
+  license:
+    secretKeyRef:
+      name: efficientai-license
+      key: jwt
+```
+
+```bash
+kubectl -n efficientai create secret generic efficientai-license \
+  --from-file=jwt=./license.jwt
 ```
 
 Without `efficientai.license` (inline value or `secretKeyRef`), the chart omits `EFFICIENTAI_LICENSE` and licensed features stay disabled.

@@ -17,9 +17,9 @@ tags to **GitHub Container Registry** and **Amazon ECR**. See
 | Amazon ECR | [`examples/enterprise-ecr.yaml`](../examples/enterprise-ecr.yaml) |
 | GHCR | [`examples/enterprise-ghcr.yaml`](../examples/enterprise-ghcr.yaml) |
 
-Both set `edition: enterprise`, enterprise web command, worker pool split,
-`imagePullSecrets`, and `efficientai.license.secretKeyRef` pointing at
-`efficientai-license`. Create that Secret from your JWT before install
+Both set `edition: enterprise`, enterprise web command, worker pool split, and
+`imagePullSecrets`. Supply the license in `my-secrets.yaml` as either
+`efficientai.license.value` or `efficientai.license.secretKeyRef`, not both
 (see [editions.md](./editions.md)). Without the license, gated features stay off.
 Replace registry host / tags for your account.
 

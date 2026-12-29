@@ -135,6 +135,9 @@ Behavior:
 {{- $root := .root -}}
 {{- $cfg := .cfg -}}
 {{- $envName := .envName -}}
+{{- if and (include "efficientai.hasInlineValue" $cfg) (and $cfg $cfg.secretKeyRef $cfg.secretKeyRef.name) }}
+{{- fail (printf "%s cannot set both value and secretKeyRef — Helm merges overlays, so pick one" $envName) }}
+{{- end }}
 {{- if and $cfg $cfg.secretKeyRef $cfg.secretKeyRef.name }}
 - name: {{ $envName }}
   valueFrom:

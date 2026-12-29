@@ -14,13 +14,13 @@ tests:
           count: 1
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: "^211125345101\\.dkr\\.ecr\\.ap-south-1\\.amazonaws\\.com/efficientai-enterprise-worker:.+"
+          pattern: "^ghcr\\.io/efficientai-tech/efficientai-worker:.+"
       - contains:
           path: spec.template.spec.containers[0].command
-          content: celery
+          content: eai
       - contains:
           path: spec.template.spec.containers[0].command
-          content: efficientai_enterprise.worker
+          content: worker
       - notContains:
           path: spec.template.spec.containers[0].command
           content: --queues
@@ -45,7 +45,7 @@ tests:
           path: spec.template.spec.containers[0].command
           content: "8"
 
-  - it: renders the worker-imports deployment invoking enterprise celery by default
+  - it: renders the worker-imports deployment invoking eai worker by default (oss)
     template: templates/worker-imports/deployment.yaml
     set:
       efficientai.secretKey.value: "x"
@@ -54,10 +54,10 @@ tests:
           count: 1
       - contains:
           path: spec.template.spec.containers[0].command
-          content: celery
+          content: eai
       - contains:
           path: spec.template.spec.containers[0].command
-          content: efficientai_enterprise.worker
+          content: worker
       - contains:
           path: spec.template.spec.containers[0].command
           content: --queues
@@ -87,6 +87,24 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].command
           content: "16"
+
+  - it: renders enterprise celery worker when edition is enterprise
+    template: templates/worker/deployment.yaml
+    set:
+      efficientai.secretKey.value: "x"
+      efficientai.edition: enterprise
+      efficientai.worker.queues: celery,audio-metrics
+      efficientai.worker.concurrency: 8
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: celery
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: efficientai_enterprise.worker
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: -E
 
   - it: omits worker-imports deployment when disabled
     template: templates/worker-imports/deployment.yaml

@@ -27,6 +27,10 @@ fullnameOverride: ""
 # Application (efficientai) configuration
 # =============================================================================
 efficientai:
+  # Deployment edition: open-source GHCR images (`oss`) or private enterprise (`enterprise`).
+  # Use examples/opensource-ghcr.yaml or examples/enterprise-ecr.yaml, or set edition + image/commands here.
+  edition: oss
+
   # ---------------------------------------------------------------------------
   # App-wide secrets. Each accepts either an inline `value:` OR a `secretKeyRef`.
   # When `secretKeyRef` is set, no key is emitted by templates/secret.yaml and
@@ -62,18 +66,17 @@ efficientai:
     #   key: jwt
 
   # ---------------------------------------------------------------------------
-  # Container images (private enterprise edition — see docs/enterprise-images.md)
+  # Container images (OSS defaults — override for enterprise; see docs/editions.md)
   # ---------------------------------------------------------------------------
   image:
-    # EfficientAI publishes to GHCR and ECR. Override registry/repository for your account/region.
-    registry: 211125345101.dkr.ecr.ap-south-1.amazonaws.com
+    registry: ghcr.io
     pullPolicy: IfNotPresent
     api:
-      repository: efficientai-enterprise-api
+      repository: efficientai-tech/efficientai-api
       tag: ""              # defaults to .Chart.AppVersion
     worker:
-      repository: efficientai-enterprise-worker
-      tag: ""              # defaults to .Chart.AppVersion; Harbor uses <tag>-harbor
+      repository: efficientai-tech/efficientai-worker
+      tag: ""              # defaults to .Chart.AppVersion
 
   # ---------------------------------------------------------------------------
   # ServiceAccount
@@ -140,12 +143,16 @@ efficientai:
   web:
     replicaCount: 1
     command:
-      - uvicorn
-      - efficientai_enterprise.main:app
+      - eai
+      - start
+      - --config
+      - /app/config.yml
       - --host
       - 0.0.0.0
       - --port
       - "8000"
+      - --no-build-frontend
+      - --no-reload
     service:
       type: ClusterIP
       port: 8000
@@ -216,10 +223,10 @@ efficientai:
   worker:
     replicaCount: 1
     # When workerImports.enabled=true, set queues/concurrency to split Celery
-    # pools (enterprise overlay default: celery,audio-metrics @ concurrency 8).
+    # pools (docker-compose default: celery,audio-metrics @ concurrency 8).
     # Leave empty when workerImports is disabled so the worker drains all queues.
-    queues: celery,audio-metrics
-    concurrency: 8
+    queues: ""
+    concurrency: 0
     command: []
     resources: {}
     autoscaling:

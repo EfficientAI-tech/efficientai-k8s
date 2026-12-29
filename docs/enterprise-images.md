@@ -21,12 +21,13 @@ tags are `0.1.0-harbor`, `latest-harbor`, etc. Set **one base tag** in values;
 do not append `-harbor` to the main worker tag unless you intend to run only the
 Harbor image.
 
-Chart defaults (override per customer account/region):
+Use [`examples/enterprise-ecr.yaml`](../examples/enterprise-ecr.yaml) (sets `edition: enterprise`, web command, and pull secrets). Replace the registry host with the one provisioned for your AWS account and region:
 
 ```yaml
 efficientai:
+  edition: enterprise
   image:
-    registry: 211125345101.dkr.ecr.ap-south-1.amazonaws.com
+    registry: "<account-id>.dkr.ecr.<region>.amazonaws.com"
     api:
       repository: efficientai-enterprise-api
       tag: "0.1.0"

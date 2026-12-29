@@ -37,6 +37,7 @@ Each accepts either an inline `value:` or a `secretKeyRef: { name, key }` pointi
 
 | Key | Required? | Notes |
 |---|---|---|
+| `efficientai.edition` | no | `oss` (default) or `enterprise`; align with images and `web.command`. |
 | `efficientai.secretKey` | yes | Generate via `openssl rand -hex 32`. |
 | `efficientai.encryptionKey` | recommended | Field-level encryption key. |
 | `efficientai.huggingfaceToken` | optional | For pyannote speaker-diarization model download. |
@@ -46,14 +47,15 @@ Each accepts either an inline `value:` or a `secretKeyRef: { name, key }` pointi
 
 | Key | Default |
 |---|---|
-| `efficientai.image.registry` | `211125345101.dkr.ecr.ap-south-1.amazonaws.com` |
+| `efficientai.edition` | `oss` (`oss` or `enterprise`; drives default worker commands) |
+| `efficientai.image.registry` | `ghcr.io` |
 | `efficientai.image.pullPolicy` | `IfNotPresent` |
-| `efficientai.image.api.repository` | `efficientai-enterprise-api` |
+| `efficientai.image.api.repository` | `efficientai-tech/efficientai-api` |
 | `efficientai.image.api.tag` | `""` (defaults to `Chart.AppVersion`) |
-| `efficientai.image.worker.repository` | `efficientai-enterprise-worker` |
-| `efficientai.image.worker.tag` | `""` (defaults to `Chart.AppVersion`; Harbor builds use `<tag>-harbor`) |
+| `efficientai.image.worker.repository` | `efficientai-tech/efficientai-worker` |
+| `efficientai.image.worker.tag` | `""` (defaults to `Chart.AppVersion`) |
 
-Customers pull from **private** enterprise registries (ECR by default). See [docs/enterprise-images.md](../../docs/enterprise-images.md) for `imagePullSecrets`, cross-account IAM, and pinning tags. For local kind dev, override `efficientai.image.registry` (e.g. `localhost:5001`) as in `scripts/kind-deploy.sh`.
+Use [docs/editions.md](../../docs/editions.md) and `examples/opensource-ghcr.yaml` / `examples/enterprise-ecr.yaml`. Enterprise pulls need `imagePullSecrets` ([enterprise-images.md](../../docs/enterprise-images.md)).
 
 ### App config (`efficientai.config.*`)
 
@@ -143,10 +145,10 @@ Every component exposes the same surface:
 
 | Key | Default |
 |---|---|
-| `efficientai.worker.queues` | `celery,audio-metrics` (passed to `celery worker --queues`) |
-| `efficientai.worker.concurrency` | `8` |
+| `efficientai.worker.queues` | `""` (no `--queues`; drains all queues when worker-imports is disabled) |
+| `efficientai.worker.concurrency` | `0` (omit `--concurrency` unless set > 0) |
 
-When `efficientai.workerImports.enabled=true` and `efficientai.worker.command` is empty, keep `efficientai.worker.queues` / `.concurrency` to split Celery pools from worker-imports. When worker-imports is disabled, set `queues: ""` and `concurrency: 0` so the default worker drains every queue.
+When `efficientai.workerImports.enabled=true` and `efficientai.worker.command` is empty, set `efficientai.worker.queues` / `.concurrency` to split pools (docker-compose default: `celery,audio-metrics` @ `8`). When worker-imports is disabled, leave both empty so the default worker continues draining every queue.
 
 Celery drains worker-imports queues **in order**: `imports` → `diarization` → `eval-control` → `evaluations`. The `eval-control` queue handles cancel, retry, and materialize operations for eval jobs.
 
@@ -166,7 +168,7 @@ Celery drains worker-imports queues **in order**: `imports` → `diarization` �
 | `efficientai.workerImports.keda.queues` | `[]` (default: split `workerImports.queues`) |
 | `efficientai.workerImports.keda.redis.address` | `""` (default: in-cluster FQDN or `redis.host:port`) |
 
-If `efficientai.workerImports.command` is left empty, the chart builds `celery -A efficientai_enterprise.worker worker --loglevel info -E --queues <queues> [--pool <pool>] --concurrency <n>`. The web deployment runs `uvicorn efficientai_enterprise.main:app`. Override `command` only if you run a custom image entrypoint.
+If `efficientai.workerImports.command` is left empty, the chart builds `eai worker …` when `edition: oss` or `celery -A efficientai_enterprise.worker worker … -E` when `edition: enterprise`. The web `command` in values must match your edition (`eai start` vs `uvicorn efficientai_enterprise.main:app`). See [docs/editions.md](../../docs/editions.md).
 
 For a 256-thread import/eval pool on GKE with queue-depth autoscaling, use [examples/gke/values-gke-high-concurrency.yaml](../../examples/gke/values-gke-high-concurrency.yaml) (8 pods × 32 threads, KEDA to 20 pods). Install the KEDA operator first: `make keda-install`.
 

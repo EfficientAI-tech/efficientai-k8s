@@ -1,0 +1,19 @@
+# Process + pool settings for enterprise images pushed to a local kind registry.
+# scripts/kind-deploy.sh sets efficientai.image.registry to localhost:<port>.
+
+global:
+  imagePullSecrets: []
+
+efficientai:
+  edition: enterprise
+  web:
+    command:
+      - uvicorn
+      - efficientai_enterprise.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+  worker:
+    queues: celery,audio-metrics
+    concurrency: 8

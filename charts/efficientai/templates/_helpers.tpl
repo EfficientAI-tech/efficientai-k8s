@@ -308,8 +308,9 @@ Usage: {{- include "efficientai.worker.command" . | nindent 12 }}
 {{- if gt (len $w.command) 0 -}}
 {{ toYaml $w.command }}
 {{- else -}}
+{{- $edition := default "oss" .Values.efficientai.edition -}}
+{{- if eq $edition "enterprise" -}}
 {{- $args := list "celery" "-A" "efficientai_enterprise.worker" "worker" "--loglevel" "info" -}}
-{{- /* Only restrict queues when a dedicated worker-imports pool is enabled. */ -}}
 {{- if .Values.efficientai.workerImports.enabled -}}
 {{- if $w.queues -}}
 {{- $args = concat $args (list "--queues" $w.queues) -}}
@@ -320,6 +321,18 @@ Usage: {{- include "efficientai.worker.command" . | nindent 12 }}
 {{- end -}}
 {{- $args = concat $args (list "-E") -}}
 {{ toYaml $args }}
+{{- else -}}
+{{- $args := list "eai" "worker" "--config" "/app/config.yml" "--loglevel" "info" -}}
+{{- if .Values.efficientai.workerImports.enabled -}}
+{{- if $w.queues -}}
+{{- $args = concat $args (list "--queues" $w.queues) -}}
+{{- end -}}
+{{- if $w.concurrency -}}
+{{- $args = concat $args (list "--concurrency" (printf "%d" (int $w.concurrency))) -}}
+{{- end -}}
+{{- end -}}
+{{ toYaml $args }}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -332,6 +345,8 @@ Usage: {{- include "efficientai.workerImports.command" . | nindent 12 }}
 {{- if gt (len $wi.command) 0 -}}
 {{ toYaml $wi.command }}
 {{- else -}}
+{{- $edition := default "oss" .Values.efficientai.edition -}}
+{{- if eq $edition "enterprise" -}}
 {{- $args := list "celery" "-A" "efficientai_enterprise.worker" "worker" "--loglevel" "info" -}}
 {{- $args = concat $args (list "--queues" (default "imports,diarization,eval-control,evaluations" $wi.queues)) -}}
 {{- with $wi.pool -}}
@@ -342,6 +357,17 @@ Usage: {{- include "efficientai.workerImports.command" . | nindent 12 }}
 {{- $args = concat $args (list "--concurrency" (printf "%d" (int (default 8 $wi.concurrency)))) -}}
 {{- $args = concat $args (list "-E") -}}
 {{ toYaml $args }}
+{{- else -}}
+{{- $args := list "eai" "worker" "--config" "/app/config.yml" "--loglevel" "info" -}}
+{{- $args = concat $args (list "--queues" (default "imports,diarization,eval-control,evaluations" $wi.queues)) -}}
+{{- with $wi.pool -}}
+{{- if ne . "" -}}
+{{- $args = concat $args (list "--pool" .) -}}
+{{- end -}}
+{{- end -}}
+{{- $args = concat $args (list "--concurrency" (printf "%d" (int (default 8 $wi.concurrency)))) -}}
+{{ toYaml $args }}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 

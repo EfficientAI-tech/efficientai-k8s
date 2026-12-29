@@ -54,8 +54,10 @@ For the 128-thread GKE overlay, use examples/gke/values-gke-high-concurrency.yam
 {{- end }}
 
 {{- if .Values.efficientai.workerImports.enabled }}
-Default worker drains: {{ default "celery,audio-metrics" .Values.efficientai.worker.queues }} (set efficientai.worker.queues / .concurrency).
+Default worker drains: {{ default "(all queues)" .Values.efficientai.worker.queues }} (set efficientai.worker.queues / .concurrency when splitting pools).
 Worker-imports drains: {{ .Values.efficientai.workerImports.queues }}.
-Uses enterprise worker image with `celery -A efficientai_enterprise.worker`.
-Ensure global.imagePullSecrets is set when pulling from private ECR/GHCR (see docs/enterprise-images.md).
+Edition {{ default "oss" .Values.efficientai.edition }} — see docs/editions.md.
+{{- if eq (default "oss" .Values.efficientai.edition) "enterprise" }}
+Ensure global.imagePullSecrets is set for private ECR/GHCR (docs/enterprise-images.md).
+{{- end }}
 {{- end }}

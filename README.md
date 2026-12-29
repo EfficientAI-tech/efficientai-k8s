@@ -1,12 +1,17 @@
 # efficientai-k8s
 
-Helm chart for deploying [EfficientAI Enterprise](https://github.com/EfficientAI-tech/efficientAI-enterprise) — the Voice AI Evaluation Platform — on Kubernetes. Default images are published to **private Amazon ECR**; see [`docs/enterprise-images.md`](docs/enterprise-images.md) and [`examples/enterprise-ecr.yaml`](examples/enterprise-ecr.yaml).
+Helm chart for deploying [EfficientAI](https://github.com/EfficientAI-tech/efficientAI) (open source) or [EfficientAI Enterprise](https://github.com/EfficientAI-tech/efficientAI-enterprise) on Kubernetes.
+
+| Edition | Overlay | Docs |
+| --- | --- | --- |
+| Open source (default) | [`examples/opensource-ghcr.yaml`](examples/opensource-ghcr.yaml) | [`docs/editions.md`](docs/editions.md) |
+| Enterprise (private images) | [`examples/enterprise-ecr.yaml`](examples/enterprise-ecr.yaml) | [`docs/enterprise-images.md`](docs/enterprise-images.md) |
 
 ## Repository Structure
 
 - `charts/efficientai` — the Helm chart (umbrella with Postgres + Redis as Bitnami subcharts).
 - `examples/` — values overlays and manifests; see [`examples/README.md`](examples/README.md) for the index.
-- `docs/` — deployment guides (GKE with GCS and Prometheus/Grafana; database sharding and worker concurrency).
+- `docs/` — editions (OSS vs enterprise), enterprise ECR pulls, GKE/GCS observability, database sharding.
 - `.github/workflows/` — lint/test on PRs and chart-releaser publish to GitHub Pages on `main`.
 
 ## Important: Bitnami Registry Changes

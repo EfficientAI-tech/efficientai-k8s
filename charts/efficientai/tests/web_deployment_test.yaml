@@ -17,6 +17,31 @@ tests:
           value: web
       - matchRegex:
           path: spec.template.spec.containers[0].image
+          pattern: "^ghcr\\.io/efficientai-tech/efficientai-api:.+"
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: eai
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: start
+
+  - it: renders enterprise web command when edition is enterprise
+    template: templates/web/deployment.yaml
+    set:
+      efficientai.secretKey.value: "x"
+      efficientai.edition: enterprise
+      efficientai.image.registry: 211125345101.dkr.ecr.ap-south-1.amazonaws.com
+      efficientai.image.api.repository: efficientai-enterprise-api
+      efficientai.web.command:
+        - uvicorn
+        - efficientai_enterprise.main:app
+        - --host
+        - 0.0.0.0
+        - --port
+        - "8000"
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
           pattern: "^211125345101\\.dkr\\.ecr\\.ap-south-1\\.amazonaws\\.com/efficientai-enterprise-api:.+"
       - contains:
           path: spec.template.spec.containers[0].command

@@ -63,6 +63,7 @@ echo "==> helm dependency update + upgrade --install..."
 helm dependency update charts/efficientai
 helm upgrade --install "$RELEASE" charts/efficientai \
   -n "$NAMESPACE" --create-namespace \
+  -f examples/kind-enterprise-local.yaml \
   --set efficientai.image.registry="localhost:${REG_PORT}" \
   --set efficientai.image.api.repository="efficientai-enterprise-api" \
   --set efficientai.image.api.tag="$TAG" \

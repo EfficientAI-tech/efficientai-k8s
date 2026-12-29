@@ -3,7 +3,7 @@ name: efficientai
 description: A Helm chart for the EfficientAI Voice AI Evaluation Platform
 type: application
 version: 0.2.0
-appVersion: "0.1.0"
+appVersion: "1.5.7"
 kubeVersion: ">=1.23.0-0"
 home: https://github.com/EfficientAI-tech/efficientai-k8s
 icon: https://raw.githubusercontent.com/EfficientAI-tech/efficientai-k8s/main/charts/efficientai/icon.png

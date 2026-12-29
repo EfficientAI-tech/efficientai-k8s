@@ -133,6 +133,25 @@ tests:
               secretKeyRef:
                 name: efficientai-license
                 key: jwt
+                optional: true
+
+  - it: marks license secretKeyRef optional so missing Secrets do not block start
+    template: templates/web/deployment.yaml
+    set:
+      efficientai.secretKey.value: "x"
+      efficientai.license.secretKeyRef:
+        name: efficientai-license
+        key: jwt
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EFFICIENTAI_LICENSE
+            valueFrom:
+              secretKeyRef:
+                name: efficientai-license
+                key: jwt
+                optional: true
 
   - it: uses external postgres host when postgresql.deploy is false
     template: templates/web/deployment.yaml

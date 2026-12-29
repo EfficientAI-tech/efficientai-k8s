@@ -125,6 +125,7 @@ Inputs:
   - root:    the top-level scope ($)
   - cfg:     the value/secretKeyRef config block (e.g. .Values.efficientai.secretKey)
   - envName: the env var name (also used as the in-chart secret key when `value:` is provided)
+  - optional: when true, a missing user Secret/key does not block pod start
 
 Behavior:
   - If cfg.secretKeyRef.name is set, wire env var to that user-managed secret
@@ -136,12 +137,16 @@ Behavior:
 {{- $root := .root -}}
 {{- $cfg := .cfg -}}
 {{- $envName := .envName -}}
+{{- $optional := .optional | default false -}}
 {{- if and $cfg $cfg.secretKeyRef $cfg.secretKeyRef.name }}
 - name: {{ $envName }}
   valueFrom:
     secretKeyRef:
       name: {{ $cfg.secretKeyRef.name | quote }}
       key: {{ $cfg.secretKeyRef.key | quote }}
+      {{- if $optional }}
+      optional: true
+      {{- end }}
 {{- else if and $cfg (hasKey $cfg "value") (not (empty $cfg.value)) }}
 - name: {{ $envName }}
   valueFrom:
@@ -271,8 +276,8 @@ Common application env block (secret_key, encryption_key, license, HF token, blo
 {{- define "efficientai.appEnvBlock" -}}
 {{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.secretKey "envName" "SECRET_KEY") }}
 {{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.encryptionKey "envName" "ENCRYPTION_KEY") }}
-{{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.huggingfaceToken "envName" "HUGGINGFACE_TOKEN") }}
-{{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.license "envName" "EFFICIENTAI_LICENSE") }}
+{{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.huggingfaceToken "envName" "HUGGINGFACE_TOKEN" "optional" true) }}
+{{- include "efficientai.secretValueEnv" (dict "root" . "cfg" .Values.efficientai.license "envName" "EFFICIENTAI_LICENSE" "optional" true) }}
 {{- if and .Values.s3.enabled .Values.gcs.enabled }}
 {{- fail "Only one blob storage provider can be enabled: set either s3.enabled=true or gcs.enabled=true, not both" }}
 {{- end }}

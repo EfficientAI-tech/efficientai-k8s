@@ -19,8 +19,9 @@ tags to **GitHub Container Registry** and **Amazon ECR**. See
 
 Both set `edition: enterprise`, enterprise web command, worker pool split,
 `imagePullSecrets`, and `efficientai.license.secretKeyRef` for
-`efficientai-license`. Create that Secret from your JWT before install
-(see [editions.md](./editions.md)). Without the license, gated features stay off.
+`efficientai-license`. The license env is optional: pods start without the
+Secret, and gated features stay off until you create it
+(see [editions.md](./editions.md)).
 Replace registry host / tags for your account.
 
 ## Image names and tags

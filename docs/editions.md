@@ -37,7 +37,7 @@ helm upgrade --install efficientai charts/efficientai -n efficientai --create-na
   -f my-secrets.yaml
 ```
 
-Enterprise overlays set `efficientai.license.secretKeyRef` to `efficientai-license`. Create that Secret before install. Do **not** also put an inline `license.value` in `my-secrets.yaml` when using these overlays or `examples/gke/values-gcs.yaml`: Helm merges maps, and `secretKeyRef` wins, so the inline JWT is ignored.
+Enterprise overlays set `efficientai.license.secretKeyRef` to `efficientai-license`. The chart marks that reference **optional**, so pods start even if the Secret is missing; licensed features stay disabled until you create it. Do **not** also put an inline `license.value` in `my-secrets.yaml` when using these overlays or `examples/gke/values-gcs.yaml`: Helm merges maps, and `secretKeyRef` wins, so the inline JWT is ignored.
 
 ```bash
 kubectl create namespace efficientai --dry-run=client -o yaml | kubectl apply -f -
@@ -53,7 +53,7 @@ helm upgrade --install efficientai charts/efficientai -n efficientai --create-na
 
 GKE installs that use `examples/gke/values-gcs.yaml` already reference `efficientai-license`. Create that Secret (see the GKE guide) and do not add an inline license on top.
 
-Without a license Secret (or an inline value when no `secretKeyRef` is set), the chart omits `EFFICIENTAI_LICENSE` and licensed features stay disabled.
+Without a license Secret (or an inline value when no `secretKeyRef` is set), licensed features stay disabled. Pods still start because `EFFICIENTAI_LICENSE` is optional.
 
 On later upgrades, pass the **same** `-f my-secrets.yaml` (or `--reuse-values` plus only the fields you intend to change). Do not run `openssl rand` again for an existing Postgres volume.
 

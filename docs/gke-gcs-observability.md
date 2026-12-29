@@ -175,6 +175,7 @@ Copy and customize the values overlay:
 cp examples/gke/values-gcs.yaml my-gke-values.yaml
 # Edit: image tags (OSS default 2.0.0), APP_DOMAIN, GCS bucket, project ID, Workload Identity GSA annotation, CORS origins
 # Enterprise on GKE: merge examples/enterprise-ecr.yaml or enterprise-ghcr.yaml and configure registry pull secrets (see docs/editions.md).
+# values-gcs.yaml already sets license.secretKeyRef — create Secret efficientai-license; do not add an inline JWT.
 ```
 
 Install:

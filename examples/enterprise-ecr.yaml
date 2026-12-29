@@ -13,10 +13,12 @@ efficientai:
 
   secretKey:
     value: ""  # set via -f or --set
-  # License: set either value OR secretKeyRef in my-secrets.yaml (not both).
-  # Helm merges maps, so a secretKeyRef here would override an inline license.
+  # Overlay keeps this ref so upgrades do not drop EFFICIENTAI_LICENSE.
+  # secretKeyRef wins over an inline license.value if both are merged.
   license:
-    value: ""
+    secretKeyRef:
+      name: efficientai-license
+      key: jwt
 
   image:
     # Replace with the registry host EfficientAI provisions for your account/region.

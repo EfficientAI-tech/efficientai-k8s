@@ -1,6 +1,8 @@
 # GKE Helm values: GCS + Workload Identity + observability + GCE Ingress.
 # Open-source edition (public GHCR). For enterprise, also apply
 # examples/enterprise-ecr.yaml or enterprise-ghcr.yaml and configure image pull secrets.
+# License is loaded from Secret efficientai-license (secretKeyRef below). Do not
+# also set an inline efficientai.license.value when using this file.
 #
 # Guide: docs/gke-gcs-observability.md
 #

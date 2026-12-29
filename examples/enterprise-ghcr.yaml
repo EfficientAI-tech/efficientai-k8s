@@ -14,9 +14,10 @@ efficientai:
 
   secretKey:
     value: ""
-  # License: set either value OR secretKeyRef in my-secrets.yaml (not both).
   license:
-    value: ""
+    secretKeyRef:
+      name: efficientai-license
+      key: jwt
 
   image:
     registry: ghcr.io

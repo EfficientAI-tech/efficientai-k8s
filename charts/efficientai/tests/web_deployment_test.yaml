@@ -116,7 +116,7 @@ tests:
             name: POSTGRES_HOST
             value: RELEASE-NAME-postgresql
 
-  - it: fails when license sets both inline value and secretKeyRef
+  - it: prefers license secretKeyRef when Helm merges an inline value with a ref
     template: templates/web/deployment.yaml
     set:
       efficientai.secretKey.value: "x"
@@ -125,8 +125,14 @@ tests:
         name: efficientai-license
         key: jwt
     asserts:
-      - failedTemplate:
-          errorMessage: "EFFICIENTAI_LICENSE cannot set both value and secretKeyRef — Helm merges overlays, so pick one"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EFFICIENTAI_LICENSE
+            valueFrom:
+              secretKeyRef:
+                name: efficientai-license
+                key: jwt
 
   - it: uses external postgres host when postgresql.deploy is false
     template: templates/web/deployment.yaml

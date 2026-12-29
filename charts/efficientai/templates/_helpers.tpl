@@ -127,7 +127,8 @@ Inputs:
   - envName: the env var name (also used as the in-chart secret key when `value:` is provided)
 
 Behavior:
-  - If cfg.secretKeyRef.name is set, wire env var to that user-managed secret.
+  - If cfg.secretKeyRef.name is set, wire env var to that user-managed secret
+    (secretKeyRef wins when Helm merges an inline value with a later overlay).
   - Else if cfg.value is set (non-empty), wire env var to the in-chart secret (rendered by secret.yaml).
   - Else: emit nothing (caller decides whether the env is required).
 */}}
@@ -135,9 +136,6 @@ Behavior:
 {{- $root := .root -}}
 {{- $cfg := .cfg -}}
 {{- $envName := .envName -}}
-{{- if and (include "efficientai.hasInlineValue" $cfg) (and $cfg $cfg.secretKeyRef $cfg.secretKeyRef.name) }}
-{{- fail (printf "%s cannot set both value and secretKeyRef — Helm merges overlays, so pick one" $envName) }}
-{{- end }}
 {{- if and $cfg $cfg.secretKeyRef $cfg.secretKeyRef.name }}
 - name: {{ $envName }}
   valueFrom:

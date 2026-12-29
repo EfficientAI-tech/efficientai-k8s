@@ -17,9 +17,9 @@ tags to **GitHub Container Registry** and **Amazon ECR**. See
 | Amazon ECR | [`examples/enterprise-ecr.yaml`](../examples/enterprise-ecr.yaml) |
 | GHCR | [`examples/enterprise-ghcr.yaml`](../examples/enterprise-ghcr.yaml) |
 
-Both set `edition: enterprise`, enterprise web command, worker pool split, and
-`imagePullSecrets`. Supply the license in `my-secrets.yaml` as either
-`efficientai.license.value` or `efficientai.license.secretKeyRef`, not both
+Both set `edition: enterprise`, enterprise web command, worker pool split,
+`imagePullSecrets`, and `efficientai.license.secretKeyRef` for
+`efficientai-license`. Create that Secret from your JWT before install
 (see [editions.md](./editions.md)). Without the license, gated features stay off.
 Replace registry host / tags for your account.
 
@@ -120,7 +120,8 @@ helm upgrade efficientai charts/efficientai -n efficientai \
   -f my-secrets.yaml \
   --set efficientai.image.api.tag=0.2.0 \
   --set efficientai.image.worker.tag=0.2.0
-# my-secrets.yaml must keep the original postgresql.auth.password
+# Re-apply the overlay so efficientai.license.secretKeyRef stays set.
+# my-secrets.yaml must keep the original postgresql.auth.password.
 ```
 
 Use the same semver tag published to your registry. Cross-account tag checks must

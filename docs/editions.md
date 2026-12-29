@@ -37,47 +37,23 @@ helm upgrade --install efficientai charts/efficientai -n efficientai --create-na
   -f my-secrets.yaml
 ```
 
-Enterprise installs also need the license JWT. Put **either** an inline value **or** a `secretKeyRef` in `my-secrets.yaml`. Do not set both: Helm merges maps, and the chart rejects that combination.
+Enterprise overlays set `efficientai.license.secretKeyRef` to `efficientai-license`. Create that Secret before install. Do **not** also put an inline `license.value` in `my-secrets.yaml` when using these overlays or `examples/gke/values-gcs.yaml`: Helm merges maps, and `secretKeyRef` wins, so the inline JWT is ignored.
 
 ```bash
-# Inline license (simplest). Keep license.jwt out of git.
-umask 077
-cat > my-secrets.yaml <<EOF
-efficientai:
-  secretKey:
-    value: "$(openssl rand -hex 32)"
-  encryptionKey:
-    value: "$(openssl rand -hex 32)"
-  license:
-    value: "$(tr -d '\n\r' < ./license.jwt)"
-postgresql:
-  auth:
-    password: "$(openssl rand -hex 16)"
-EOF
-chmod 600 my-secrets.yaml
+kubectl create namespace efficientai --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n efficientai create secret generic efficientai-license \
+  --from-file=jwt=./license.jwt
 
+# my-secrets.yaml: app keys + Postgres password only (see OSS recipe above)
 # Create pull secrets first (see enterprise-images.md), then:
 helm upgrade --install efficientai charts/efficientai -n efficientai --create-namespace \
   -f examples/enterprise-ecr.yaml \
   -f my-secrets.yaml
 ```
 
-To keep the JWT in a Kubernetes Secret instead, omit `license.value` and set only:
+GKE installs that use `examples/gke/values-gcs.yaml` already reference `efficientai-license`. Create that Secret (see the GKE guide) and do not add an inline license on top.
 
-```yaml
-efficientai:
-  license:
-    secretKeyRef:
-      name: efficientai-license
-      key: jwt
-```
-
-```bash
-kubectl -n efficientai create secret generic efficientai-license \
-  --from-file=jwt=./license.jwt
-```
-
-Without `efficientai.license` (inline value or `secretKeyRef`), the chart omits `EFFICIENTAI_LICENSE` and licensed features stay disabled.
+Without a license Secret (or an inline value when no `secretKeyRef` is set), the chart omits `EFFICIENTAI_LICENSE` and licensed features stay disabled.
 
 On later upgrades, pass the **same** `-f my-secrets.yaml` (or `--reuse-values` plus only the fields you intend to change). Do not run `openssl rand` again for an existing Postgres volume.
 

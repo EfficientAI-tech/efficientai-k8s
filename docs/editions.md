@@ -14,8 +14,11 @@ One Helm chart supports both editions. Choose an overlay or set `efficientai.edi
 
 Generate secrets **once** and reuse the same file on every `helm upgrade`. Regenerating `postgresql.auth.password` updates the Kubernetes Secret, but Bitnami Postgres keeps the password from first volume init, so new pods fail to log in.
 
+Write `my-secrets.yaml` with a restrictive umask so other local users cannot read the keys. The file is gitignored; do not commit it.
+
 ```bash
 # First install only — keep my-secrets.yaml for later upgrades
+umask 077
 cat > my-secrets.yaml <<EOF
 efficientai:
   secretKey:
@@ -26,17 +29,28 @@ postgresql:
   auth:
     password: "$(openssl rand -hex 16)"
 EOF
+chmod 600 my-secrets.yaml
 
 # Open source (public GHCR) — chart appVersion defaults to 2.0.0
 helm upgrade --install efficientai charts/efficientai -n efficientai --create-namespace \
   -f examples/opensource-ghcr.yaml \
   -f my-secrets.yaml
+```
 
-# Enterprise ECR (create pull secret first; see enterprise-images.md)
+Enterprise installs also need the license JWT. Store it in a Kubernetes Secret (not in the values file) and point the overlay at it:
+
+```bash
+kubectl create namespace efficientai --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n efficientai create secret generic efficientai-license \
+  --from-file=jwt=./license.jwt
+
+# Create pull secrets first (see enterprise-images.md), then:
 helm upgrade --install efficientai charts/efficientai -n efficientai --create-namespace \
   -f examples/enterprise-ecr.yaml \
   -f my-secrets.yaml
 ```
+
+Without `efficientai.license` (inline value or `secretKeyRef`), the chart omits `EFFICIENTAI_LICENSE` and licensed features stay disabled.
 
 On later upgrades, pass the **same** `-f my-secrets.yaml` (or `--reuse-values` plus only the fields you intend to change). Do not run `openssl rand` again for an existing Postgres volume.
 

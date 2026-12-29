@@ -14,8 +14,10 @@ efficientai:
 
   secretKey:
     value: ""
-  # license:
-  #   secretKeyRef: { name: efficientai-license, key: jwt }
+  license:
+    secretKeyRef:
+      name: efficientai-license
+      key: jwt
 
   image:
     registry: ghcr.io

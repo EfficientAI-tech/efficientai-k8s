@@ -13,8 +13,10 @@ efficientai:
 
   secretKey:
     value: ""  # set via -f or --set
-  # license:
-  #   secretKeyRef: { name: efficientai-license, key: jwt }
+  license:
+    secretKeyRef:
+      name: efficientai-license
+      key: jwt
 
   image:
     # Replace with the registry host EfficientAI provisions for your account/region.
